@@ -141,7 +141,7 @@ claude_status_map() {
 
 render_session_list() {
 	local current="$1" filter_current="$2" sort_order="$3" name_width="$4" pin_color="$5" pinned_only="${6:-false}" claude_status="${7:-on}"
-	local session_data timestamp pinned windows alerts name label formatted_time output row reset=$'\033[0m'
+	local session_data timestamp pinned windows alerts name label formatted_time output row row_color reset=$'\033[0m'
 	declare -A CLAUDE_STATUS=()
 	if [[ "$claude_status" == "on" ]]; then
 		claude_status_map
@@ -174,9 +174,16 @@ render_session_list() {
 		if [[ -n "$label" ]]; then
 			row+=" | $label"
 		fi
-		if [[ -n "$pinned" ]]; then
-			# status colors end in a reset, which would drop the pin color for the rest of the row
-			printf "\033[%sm%s\033[0m\n" "$pin_color" "${row//"$reset"/"$reset"$'\033['"$pin_color"m}"
+		row_color=""
+		if [[ -n "${CLAUDE_STATUS[$name]:-}" ]]; then
+			# claude rows are already marked, so a pin adds no color there
+			row_color="36"
+		elif [[ -n "$pinned" ]]; then
+			row_color="$pin_color"
+		fi
+		if [[ -n "$row_color" ]]; then
+			# status colors end in a reset, which would drop the row color for the rest of the row
+			printf "\033[%sm%s\033[0m\n" "$row_color" "${row//"$reset"/"$reset"$'\033['"$row_color"m}"
 		else
 			printf "%s\n" "$row"
 		fi

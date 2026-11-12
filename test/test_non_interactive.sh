@@ -199,17 +199,39 @@ test_function "several claude panes show counts per state" "
 "
 
 test_function "claude states are colored ask red, ready green" "
-    bash '$SCRIPT_DIR/reload-sessions.sh' x | grep -F '$CLAUDE_A ' | grep -qF \$'\\033[31mask 1\\033[0m · \\033[32mready 1\\033[0m'
+    out=\$(bash '$SCRIPT_DIR/reload-sessions.sh' x | grep -F '$CLAUDE_A ')
+    [[ \"\$out\" == *\$'\\033[31mask 1\\033[0m'*\$'\\033[32mready 1\\033[0m'* ]]
 "
 
-test_function "pinned row keeps pin color after claude status" "
-    tmux set-option -t '$CLAUDE_A' @sessionx-pinned 1
+test_function "claude row is cyan and keeps cyan after claude status" "
     tmux set-option -t '$CLAUDE_A' @sessionx-label lbl
     out=\$(bash '$SCRIPT_DIR/reload-sessions.sh' x | grep -F '$CLAUDE_A ')
-    tmux set-option -u -t '$CLAUDE_A' @sessionx-pinned
     tmux set-option -u -t '$CLAUDE_A' @sessionx-label
-    [[ \"\$out\" == *\$'ready 1\\033[0m\\033[1;33m | lbl\\033[0m' ]]
+    [[ \"\$out\" == \$'\\033[36m$CLAUDE_A '* && \"\$out\" == *\$'ready 1\\033[0m\\033[36m | lbl\\033[0m' ]]
 "
+
+test_function "pinned claude row stays cyan, not pin color" "
+    tmux set-option -t '$CLAUDE_A' @sessionx-pinned 1
+    out=\$(bash '$SCRIPT_DIR/reload-sessions.sh' x | grep -F '$CLAUDE_A ')
+    tmux set-option -u -t '$CLAUDE_A' @sessionx-pinned
+    [[ \"\$out\" == \$'\\033[36m'* && \"\$out\" != *'1;33m'* ]]
+"
+
+PLAIN_S="sx-plain-$$"
+tmux new-session -d -s "$PLAIN_S" "sleep 60"
+
+test_function "session without claude is not cyan" "
+    ! bash '$SCRIPT_DIR/reload-sessions.sh' x | grep -F '$PLAIN_S ' | grep -qF \$'\\033[36m'
+"
+
+test_function "pinned session without claude keeps pin color" "
+    tmux set-option -t '$PLAIN_S' @sessionx-pinned 1
+    out=\$(bash '$SCRIPT_DIR/reload-sessions.sh' x | grep -F '$PLAIN_S ')
+    tmux set-option -u -t '$PLAIN_S' @sessionx-pinned
+    [[ \"\$out\" == \$'\\033[1;33m$PLAIN_S '* ]]
+"
+
+tmux kill-session -t "$PLAIN_S"
 
 tmux set-option -p -t "$PANE_READY" remain-on-exit on
 tmux respawn-pane -k -t "$PANE_READY" "$FAKE_BIN/claude -c ':'"
