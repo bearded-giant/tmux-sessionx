@@ -89,14 +89,24 @@ format_age() {
 }
 
 claude_panes() {
-	local now session pane where dead cmd state at path attention scraped
+	local now session pane where dead cmd state at path attention provider model scraped
 	now=$(date +%s)
-	tmux list-panes "$@" -F '#{session_name}|#{pane_id}|#{window_index}.#{pane_index}|#{pane_dead}|#{pane_current_command}|#{@claude_state}|#{@claude_state_at}|#{pane_current_path}|#{@claude_attention}' |
-		while IFS='|' read -r session pane where dead cmd state at path attention; do
-			[[ "$dead" == "0" && "$cmd" =~ ^[0-9]+\.[0-9]+\.[0-9]+$|^claude$|^node$ ]] || continue
+	tmux list-panes "$@" -F '#{session_name}|#{pane_id}|#{window_index}.#{pane_index}|#{pane_dead}|#{pane_current_command}|#{@claude_state}|#{@claude_state_at}|#{pane_current_path}|#{@claude_attention}|#{@claude_provider}|#{@claude_model}' |
+		while IFS='|' read -r session pane where dead cmd state at path attention provider model; do
+			[[ "$dead" == "0" && "$cmd" =~ ^[0-9]+\.[0-9]+\.[0-9]+$|^claude$|^node$|^agy$ ]] || continue
+			if [[ -z "$provider" ]]; then
+				if [[ "$cmd" == "agy" ]]; then
+					provider="agy"
+				else
+					provider="claude"
+				fi
+			fi
 			# a babysit loop idles at its prompt while a sign-off waits on you
 			if [[ -n "$attention" ]]; then
 				state="ask"
+			elif [[ "$provider" == "agy" ]]; then
+				# agy panes use hook/statusLine state; skip Claude TUI screen-scraping
+				[[ -z "$state" && "$cmd" == "agy" ]] && state="ready"
 			# esc on a prompt or mid-turn fires no hook, so a hook ask/busy can be stale;
 			# a Stop hook that blocks still lets the ready hook fire, so ready can be stale too
 			else
@@ -112,29 +122,38 @@ claude_panes() {
 			else
 				at=$(format_age $((now - at)))
 			fi
-			printf '%s|%s|%s|%s|%s|%s\n' "$session" "$where" "$state" "$at" "$path" "$pane"
+			printf '%s|%s|%s|%s|%s|%s|%s|%s\n' "$session" "$where" "$state" "$at" "$path" "$pane" "$provider" "$model"
 		done
 }
 
 claude_status_map() {
-	local session state age esc=$'\033'
-	declare -A total=() count=() single=() color=([ask]=31 [ready]=32 [busy]=33)
-	while IFS='|' read -r session _ state age _ _; do
+	local session state age provider p seg esc=$'\033'
+	declare -A total=() ptotal=() count=() psingle=() color=([ask]=31 [ready]=32 [busy]=33) pcolor=([claude]="38;5;208" [agy]="38;5;75")
+	while IFS='|' read -r session _ state age _ _ provider _; do
+		[[ -z "$provider" ]] && provider="claude"
 		total["$session"]=$((${total["$session"]:-0} + 1))
-		count["$session|$state"]=$((${count["$session|$state"]:-0} + 1))
-		single["$session"]="${esc}[${color[$state]:-0}m$state${age:+ $age}${esc}[0m"
+		ptotal["$session|$provider"]=$((${ptotal["$session|$provider"]:-0} + 1))
+		count["$session|$provider|$state"]=$((${count["$session|$provider|$state"]:-0} + 1))
+		psingle["$session|$provider"]="${esc}[${color[$state]:-0}m$state${age:+ $age}${esc}[0m"
 	done < <(claude_panes -a)
 	for session in "${!total[@]}"; do
-		# string compare: (( )) would re-evaluate the session name as arithmetic
-		if [[ "${total["$session"]}" == "1" ]]; then
-			CLAUDE_STATUS["$session"]="${single["$session"]}"
-			continue
-		fi
 		CLAUDE_STATUS["$session"]=""
-		for state in ask ready busy; do
-			if [[ -n "${count["$session|$state"]:-}" ]]; then
-				CLAUDE_STATUS["$session"]+="${CLAUDE_STATUS["$session"]:+ · }${esc}[${color[$state]:-0}m$state ${count["$session|$state"]}${esc}[0m"
+		for p in claude agy; do
+			[[ -n "${ptotal["$session|$p"]:-}" ]] || continue
+			seg="${esc}[${pcolor[$p]:-0}m$p${esc}[0m "
+			# string compare: (( )) would re-evaluate the session name as arithmetic
+			if [[ "${ptotal["$session|$p"]}" == "1" ]]; then
+				seg+="${psingle["$session|$p"]}"
+			else
+				local states=""
+				for state in ask ready busy; do
+					if [[ -n "${count["$session|$p|$state"]:-}" ]]; then
+						states+="${states:+ · }${esc}[${color[$state]:-0}m$state ${count["$session|$p|$state"]}${esc}[0m"
+					fi
+				done
+				seg+="$states"
 			fi
+			CLAUDE_STATUS["$session"]+="${CLAUDE_STATUS["$session"]:+ · }$seg"
 		done
 	done
 }

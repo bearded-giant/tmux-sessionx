@@ -10,7 +10,7 @@ for cmd in tmux fzf; do
 done
 
 # Get current session with error handling
-if ! CURRENT="$(tmux display-message -p '#S' 2>/dev/null)"; then
+if [[ -z "${TMUX:-}" ]] || ! CURRENT="$(tmux display-message -p '#S' 2>/dev/null)"; then
     echo "Error: Not in a tmux session" >&2
     exit 1
 fi

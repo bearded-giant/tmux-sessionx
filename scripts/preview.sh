@@ -33,8 +33,11 @@ display_session() {
 		return 1
 	fi
 	if test "$(tmux show-option -gqv @sessionx-claude-status)" != "off"; then
-		claude_panes -s -t "${session_id}" | while IFS='|' read -r _ where state age path _; do
-			printf '\033[1;33mclaude %s  %s%s  %s\033[0m\n' "${where}" "${state}" "${age:+ ${age}}" "${path/#"${HOME}"/\~}"
+		claude_panes -s -t "${session_id}" | while IFS='|' read -r _ where state age path _ provider model; do
+			pcolor="38;5;208"
+			[[ "${provider}" == "agy" ]] && pcolor="38;5;75"
+			printf '\033[1;%sm%s%s\033[0m \033[1;33m%s  %s%s  %s\033[0m\n' \
+				"${pcolor}" "${provider:-claude}" "${model:+:${model}}" "${where}" "${state}" "${age:+ ${age}}" "${path/#"${HOME}"/\~}"
 		done
 	fi
 	tmux capture-pane -ep -t "${session_id}"

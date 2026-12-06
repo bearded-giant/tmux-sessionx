@@ -175,32 +175,32 @@ sleep 0.5
 plain() { sed $'s/\033\\[[0-9;]*m//g'; }
 
 test_function "lone claude pane shows hook state and idle age" "
-    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_A ' | grep -q '| ask 10m\$'
+    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_A ' | grep -q '| claude ask 10m\$'
 "
 
 test_function "stale hook busy is corrected by the screen" "
-    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_B ' | grep -q '| ready\$'
+    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_B ' | grep -q '| claude ready\$'
 "
 
 test_function "spinner in scrollback does not count as busy" "
-    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_C ' | grep -q '| ready\$'
+    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_C ' | grep -q '| claude ready\$'
 "
 
 tmux set-option -p -t "$CLAUDE_C" @claude_attention "MR !1: 1 thread(s) need your sign-off"
 test_function "babysit attention shows as ask over a ready screen" "
-    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_C ' | grep -q '| ask\$'
+    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_C ' | grep -q '| claude ask\$'
 "
 
 PANE_READY=$(tmux split-window -d -P -F '#{pane_id}' -t "$CLAUDE_A" "$FAKE_CLAUDE")
 tmux set-option -p -t "$PANE_READY" @claude_state ready
 
 test_function "several claude panes show counts per state" "
-    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_A ' | grep -q '| ask 1 · ready 1\$'
+    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_A ' | grep -q '| claude ask 1 · ready 1\$'
 "
 
 test_function "claude states are colored ask red, ready green" "
     out=\$(bash '$SCRIPT_DIR/reload-sessions.sh' x | grep -F '$CLAUDE_A ')
-    [[ \"\$out\" == *\$'\\033[31mask 1\\033[0m'*\$'\\033[32mready 1\\033[0m'* ]]
+    [[ \"\$out\" == *\$'\\033[38;5;208mclaude\\033[0m'*\$'\\033[31mask 1\\033[0m'*\$'\\033[32mready 1\\033[0m'* ]]
 "
 
 test_function "claude row is cyan and keeps cyan after claude status" "
@@ -216,6 +216,29 @@ test_function "pinned claude row stays cyan, not pin color" "
     tmux set-option -u -t '$CLAUDE_A' @sessionx-pinned
     [[ \"\$out\" == \$'\\033[36m'* && \"\$out\" != *'1;33m'* ]]
 "
+
+cp "$(command -v bash)" "$FAKE_BIN/agy"
+AGY_S="sx-agy-$$"
+tmux new-session -d -s "$AGY_S" "$FAKE_BIN/agy -c 'printf \"❯ \\n\"; sleep 60; :'"
+tmux set-option -p -t "$AGY_S" @claude_provider agy
+tmux set-option -p -t "$AGY_S" @claude_model neon
+tmux set-option -p -t "$AGY_S" @claude_state busy
+sleep 0.3
+
+test_function "agy pane denotes agy in blue and skips claude screen scraping" "
+    out=\$(bash '$SCRIPT_DIR/reload-sessions.sh' x | grep -F '$AGY_S ')
+    [[ \"\$out\" == *\$'\\033[38;5;75magy\\033[0m'* ]] && echo \"\$out\" | plain | grep -q '| agy busy\$'
+"
+
+PANE_MIX=$(tmux split-window -d -P -F '#{pane_id}' -t "$AGY_S" "$FAKE_CLAUDE")
+tmux set-option -p -t "$PANE_MIX" @claude_state ready
+sleep 0.2
+
+test_function "mixed claude and agy session denotes both providers" "
+    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$AGY_S ' | grep -q '| claude ready · agy busy\$'
+"
+
+tmux kill-session -t "$AGY_S"
 
 PLAIN_S="sx-plain-$$"
 tmux new-session -d -s "$PLAIN_S" "sleep 60"
@@ -238,13 +261,13 @@ tmux respawn-pane -k -t "$PANE_READY" "$FAKE_BIN/claude -c ':'"
 sleep 0.3
 
 test_function "dead claude pane is skipped" "
-    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_A ' | grep -q '| ask 10m\$'
+    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_A ' | grep -q '| claude ask 10m\$'
 "
 
 tmux kill-session -t "$CLAUDE_A"
 tmux kill-session -t "$CLAUDE_B"
 tmux kill-session -t "$CLAUDE_C"
-rm -r "${FAKE_BIN:?}"
+rm -rf "${FAKE_BIN:?}"
 
 # 9. Test split persistence
 echo -e "\n${BLUE}9. Testing split persistence${NC}"
