@@ -238,6 +238,22 @@ test_function "mixed claude and agy session denotes both providers" "
     bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$AGY_S ' | grep -q '| claude ready · agy busy\$'
 "
 
+cp "$(command -v bash)" "$FAKE_BIN/codex"
+CODEX_PANE=$(tmux split-window -d -P -F '#{pane_id}' -t "$AGY_S" "$FAKE_BIN/codex -c 'printf \"❯ \\n\"; sleep 60; :'")
+tmux set-option -p -t "$CODEX_PANE" @claude_model gpt-6
+tmux set-option -p -t "$CODEX_PANE" @claude_state busy
+sleep 0.3
+
+test_function "codex is white in mixed sessions and keeps its hook state" "
+    out=\$(bash '$SCRIPT_DIR/reload-sessions.sh' x | grep -F '$AGY_S ')
+    [[ \"\$out\" == *\$'\\033[38;5;231mcodex\\033[0m'* ]] && echo \"\$out\" | plain | grep -q '| claude ready · agy busy · codex busy\$'
+"
+
+test_function "codex preview shows the model in white" "
+    out=\$(bash '$SCRIPT_DIR/preview.sh' '$AGY_S')
+    [[ \"\$out\" == *\$'\\033[1;38;5;231mcodex:gpt-6\\033[0m'* ]]
+"
+
 tmux kill-session -t "$AGY_S"
 
 PLAIN_S="sx-plain-$$"

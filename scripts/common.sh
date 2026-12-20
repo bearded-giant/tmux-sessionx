@@ -93,20 +93,16 @@ claude_panes() {
 	now=$(date +%s)
 	tmux list-panes "$@" -F '#{session_name}|#{pane_id}|#{window_index}.#{pane_index}|#{pane_dead}|#{pane_current_command}|#{@claude_state}|#{@claude_state_at}|#{pane_current_path}|#{@claude_attention}|#{@claude_provider}|#{@claude_model}' |
 		while IFS='|' read -r session pane where dead cmd state at path attention provider model; do
-			[[ "$dead" == "0" && "$cmd" =~ ^[0-9]+\.[0-9]+\.[0-9]+$|^claude$|^node$|^agy$ ]] || continue
-			if [[ -z "$provider" ]]; then
-				if [[ "$cmd" == "agy" ]]; then
-					provider="agy"
-				else
-					provider="claude"
-				fi
-			fi
+			[[ "$dead" == "0" && "$cmd" =~ ^[0-9]+\.[0-9]+\.[0-9]+$|^claude$|^node$|^agy$|^codex$ ]] || continue
+			case "$cmd" in
+				agy|codex) provider="$cmd" ;;
+				*) provider="${provider:-claude}" ;;
+			esac
 			# a babysit loop idles at its prompt while a sign-off waits on you
 			if [[ -n "$attention" ]]; then
 				state="ask"
-			elif [[ "$provider" == "agy" ]]; then
-				# agy panes use hook/statusLine state; skip Claude TUI screen-scraping
-				[[ -z "$state" && "$cmd" == "agy" ]] && state="ready"
+			elif [[ "$provider" == "agy" || "$provider" == "codex" ]]; then
+				[[ -z "$state" && "$cmd" == "$provider" ]] && state="ready"
 			# esc on a prompt or mid-turn fires no hook, so a hook ask/busy can be stale;
 			# a Stop hook that blocks still lets the ready hook fire, so ready can be stale too
 			else
@@ -128,7 +124,7 @@ claude_panes() {
 
 claude_status_map() {
 	local session state age provider p seg esc=$'\033'
-	declare -A total=() ptotal=() count=() psingle=() color=([ask]=31 [ready]=32 [busy]=33) pcolor=([claude]="38;5;208" [agy]="38;5;75")
+	declare -A total=() ptotal=() count=() psingle=() color=([ask]=31 [ready]=32 [busy]=33) pcolor=([claude]="38;5;208" [agy]="38;5;75" [codex]="38;5;231")
 	while IFS='|' read -r session _ state age _ _ provider _; do
 		[[ -z "$provider" ]] && provider="claude"
 		total["$session"]=$((${total["$session"]:-0} + 1))
@@ -138,7 +134,7 @@ claude_status_map() {
 	done < <(claude_panes -a)
 	for session in "${!total[@]}"; do
 		CLAUDE_STATUS["$session"]=""
-		for p in claude agy; do
+		for p in claude agy codex; do
 			[[ -n "${ptotal["$session|$p"]:-}" ]] || continue
 			seg="${esc}[${pcolor[$p]:-0}m$p${esc}[0m "
 			# string compare: (( )) would re-evaluate the session name as arithmetic

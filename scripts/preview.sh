@@ -36,6 +36,7 @@ display_session() {
 		claude_panes -s -t "${session_id}" | while IFS='|' read -r _ where state age path _ provider model; do
 			pcolor="38;5;208"
 			[[ "${provider}" == "agy" ]] && pcolor="38;5;75"
+			[[ "${provider}" == "codex" ]] && pcolor="38;5;231"
 			printf '\033[1;%sm%s%s\033[0m \033[1;33m%s  %s%s  %s\033[0m\n' \
 				"${pcolor}" "${provider:-claude}" "${model:+:${model}}" "${where}" "${state}" "${age:+ ${age}}" "${path/#"${HOME}"/\~}"
 		done
