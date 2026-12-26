@@ -198,6 +198,12 @@ test_function "several claude panes show counts per state" "
     bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_A ' | grep -q '| claude ask 1 · ready 1\$'
 "
 
+tmux set-option -p -t "$PANE_READY" @claude_wait 1
+test_function "ready pane with a pending wakeup shows as wait" "
+    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_A ' | grep -q '| claude ask 1 · wait 1\$'
+"
+tmux set-option -p -t "$PANE_READY" -u @claude_wait
+
 test_function "claude states are colored ask red, ready green" "
     out=\$(bash '$SCRIPT_DIR/reload-sessions.sh' x | grep -F '$CLAUDE_A ')
     [[ \"\$out\" == *\$'\\033[38;5;208mclaude\\033[0m'*\$'\\033[31mask 1\\033[0m'*\$'\\033[32mready 1\\033[0m'* ]]

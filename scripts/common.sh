@@ -89,10 +89,10 @@ format_age() {
 }
 
 claude_panes() {
-	local now session pane where dead cmd state at path attention provider model scraped
+	local now session pane where dead cmd state at path attention provider model wait scraped
 	now=$(date +%s)
-	tmux list-panes "$@" -F '#{session_name}|#{pane_id}|#{window_index}.#{pane_index}|#{pane_dead}|#{pane_current_command}|#{@claude_state}|#{@claude_state_at}|#{pane_current_path}|#{@claude_attention}|#{@claude_provider}|#{@claude_model}' |
-		while IFS='|' read -r session pane where dead cmd state at path attention provider model; do
+	tmux list-panes "$@" -F '#{session_name}|#{pane_id}|#{window_index}.#{pane_index}|#{pane_dead}|#{pane_current_command}|#{@claude_state}|#{@claude_state_at}|#{pane_current_path}|#{@claude_attention}|#{@claude_provider}|#{@claude_model}|#{@claude_wait}' |
+		while IFS='|' read -r session pane where dead cmd state at path attention provider model wait; do
 			[[ "$dead" == "0" && "$cmd" =~ ^[0-9]+\.[0-9]+\.[0-9]+$|^claude$|^node$|^agy$|^codex$ ]] || continue
 			case "$cmd" in
 				agy|codex) provider="$cmd" ;;
@@ -113,6 +113,7 @@ claude_panes() {
 				fi
 			fi
 			[[ -n "$state" ]] || continue
+			[[ "$state" == "ready" && -n "$wait" ]] && state="wait"
 			if [[ "$state" == "busy" || ! "$at" =~ ^[0-9]+$ ]]; then
 				at=""
 			else
@@ -124,7 +125,7 @@ claude_panes() {
 
 claude_status_map() {
 	local session state age provider p seg esc=$'\033'
-	declare -A total=() ptotal=() count=() psingle=() color=([ask]=31 [ready]=32 [busy]=33) pcolor=([claude]="38;5;208" [agy]="38;5;75" [codex]="38;5;231")
+	declare -A total=() ptotal=() count=() psingle=() color=([ask]=31 [ready]=32 [wait]=34 [busy]=33) pcolor=([claude]="38;5;208" [agy]="38;5;75" [codex]="38;5;231")
 	while IFS='|' read -r session _ state age _ _ provider _; do
 		[[ -z "$provider" ]] && provider="claude"
 		total["$session"]=$((${total["$session"]:-0} + 1))
@@ -142,7 +143,7 @@ claude_status_map() {
 				seg+="${psingle["$session|$p"]}"
 			else
 				local states=""
-				for state in ask ready busy; do
+				for state in ask ready wait busy; do
 					if [[ -n "${count["$session|$p|$state"]:-}" ]]; then
 						states+="${states:+ · }${esc}[${color[$state]:-0}m$state ${count["$session|$p|$state"]}${esc}[0m"
 					fi
