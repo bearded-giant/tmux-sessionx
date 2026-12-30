@@ -186,6 +186,12 @@ test_function "spinner in scrollback does not count as busy" "
     bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_C ' | grep -q '| claude ready\$'
 "
 
+tmux respawn-pane -k -t "$CLAUDE_B" "$FAKE_BIN/claude -c 'printf \"❯ old prompt\n  pick one\n  enter to select · esc to cancel\n\"; sleep 60; :'"
+sleep 0.5
+test_function "lowercase dialog footer counts as ask" "
+    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_B ' | grep -q '| claude ask'
+"
+
 tmux set-option -p -t "$CLAUDE_C" @claude_attention "MR !1: 1 thread(s) need your sign-off"
 test_function "babysit attention shows as ask over a ready screen" "
     bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_C ' | grep -q '| claude ask\$'

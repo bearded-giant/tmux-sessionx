@@ -69,7 +69,7 @@ claude_screen_state() {
 	# visible screen only: scrollback keeps dead spinners and prompts from earlier claudes
 	tail=$(tmux capture-pane -p -t "$1" 2>/dev/null) || return 0
 	# dialog footer sits at the bottom; higher up it is transcript text
-	if grep -q -E '^[[:space:]]*❯ [0-9]+\. ' <<< "$tail" || grep -v '^[[:space:]]*$' <<< "$tail" | tail -n 8 | grep -q 'Esc to cancel'; then
+	if grep -q -E '^[[:space:]]*❯ [0-9]+\. ' <<< "$tail" || grep -v '^[[:space:]]*$' <<< "$tail" | tail -n 8 | grep -qi 'esc to cancel'; then
 		echo "ask"
 	# spinner verbs carry accents, hyphens, apostrophes (Sautéing…, Beboppin'…); ⏺ and ❯ lines are transcript
 	elif grep -q -E -e '^[^[:space:]⏺❯]+ [^[:space:]][^…]*… \(' <<< "$tail"; then
