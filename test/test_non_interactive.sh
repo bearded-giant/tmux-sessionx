@@ -197,6 +197,15 @@ test_function "babysit attention shows as ask over a ready screen" "
     bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_C ' | grep -q '| claude ask\$'
 "
 
+tmux set-option -p -t "$CLAUDE_C" @claude_attention $'MR !1 ready | held\nhttps://example.com'
+test_function "two-line attention still shows as ask" "
+    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_C ' | grep -q '| claude ask\$'
+"
+tmux set-option -p -t "$CLAUDE_C" -F @claude_attention_ack '#{@claude_attention}'
+test_function "acked attention drops back to the pane's state" "
+    bash '$SCRIPT_DIR/reload-sessions.sh' x | plain | grep '$CLAUDE_C ' | grep -q '| claude ready\$'
+"
+
 PANE_READY=$(tmux split-window -d -P -F '#{pane_id}' -t "$CLAUDE_A" "$FAKE_CLAUDE")
 tmux set-option -p -t "$PANE_READY" @claude_state ready
 

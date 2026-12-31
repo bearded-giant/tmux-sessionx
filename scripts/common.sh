@@ -91,14 +91,14 @@ format_age() {
 claude_panes() {
 	local now session pane where dead cmd state at path attention provider model wait scraped
 	now=$(date +%s)
-	tmux list-panes "$@" -F '#{session_name}|#{pane_id}|#{window_index}.#{pane_index}|#{pane_dead}|#{pane_current_command}|#{@claude_state}|#{@claude_state_at}|#{pane_current_path}|#{@claude_attention}|#{@claude_provider}|#{@claude_model}|#{@claude_wait}' |
+	tmux list-panes "$@" -F '#{session_name}|#{pane_id}|#{window_index}.#{pane_index}|#{pane_dead}|#{pane_current_command}|#{@claude_state}|#{@claude_state_at}|#{pane_current_path}|#{?#{&&:#{@claude_attention},#{!=:#{@claude_attention},#{@claude_attention_ack}}},1,}|#{@claude_provider}|#{@claude_model}|#{@claude_wait}' |
 		while IFS='|' read -r session pane where dead cmd state at path attention provider model wait; do
 			[[ "$dead" == "0" && "$cmd" =~ ^[0-9]+\.[0-9]+\.[0-9]+$|^claude$|^node$|^agy$|^codex$ ]] || continue
 			case "$cmd" in
 				agy|codex) provider="$cmd" ;;
 				*) provider="${provider:-claude}" ;;
 			esac
-			# a babysit loop idles at its prompt while a sign-off waits on you
+			# a babysit loop idles at its prompt while a sign-off waits on you; claude-ack.sh acks it once seen
 			if [[ -n "$attention" ]]; then
 				state="ask"
 			elif [[ "$provider" == "agy" || "$provider" == "codex" ]]; then
